@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd84d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Put It">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Where I put it</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE playful, quick, one-thumb
+   IDEA a rack of lost-and-found luggage tags, one per thing
+   PICTURE the tags themselves: big spot name on each, string hole, history underneath
+   COLOUR AND TYPE white ground, sunny tag yellow, black ink, hot pink accent; Rubik
+   LAYOUT title, tags stacked full width, add row, morning reminder band */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#161616,#f3f3f3);--tag:light-dark(#ffd84d,#f2c230);--tk:#161616;--pink:#ff4f8b;--soft:light-dark(#f1f1f1,#222)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.topic{font:600 15px/1.3 ui-monospace,Menlo,monospace;background:var(--bg);border:2px dashed var(--ink);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;margin:0 0 10px}
+ol.steps{margin:0 0 12px;padding-left:20px;font-size:15px}
+h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{margin:0 0 20px;opacity:.75}
+#status{font-size:13px;opacity:.7;margin:0 0 14px;min-height:1.2em}
+.tags{display:grid;gap:16px}
+.tag{position:relative;background:var(--tag);color:var(--tk);border:3px solid var(--tk);border-radius:14px 28px 28px 14px;padding:18px 18px 16px 56px;box-shadow:5px 5px 0 var(--tk)}
+.tag::before{content:"";position:absolute;left:18px;top:24px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--tk)}
+.tag::after{content:"";position:absolute;left:-26px;top:31px;width:46px;height:3px;background:var(--tk);transform:rotate(-14deg)}
+.name{font-weight:600;font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ago{font-weight:400;font-size:14px;white-space:nowrap}
+.spot{font-size:clamp(28px,7vw,38px);font-weight:800;line-height:1.1;margin:4px 0 12px;overflow-wrap:anywhere}
+.spot.none{opacity:.55;font-size:24px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border:3px solid var(--tk);border-radius:12px;background:#fff;color:var(--tk);font-weight:600;cursor:pointer}
+button.go{background:var(--pink);color:#fff}
+button.ghost{background:transparent;border-color:transparent;text-decoration:underline;padding:0 6px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.hist{margin:10px 0 0;padding:10px 0 0;border-top:2px dashed var(--tk);font-size:14px;list-style:none}
+.hist li{display:flex;justify-content:space-between;gap:10px}
+.add{display:flex;gap:8px;margin:22px 0}
+input[type=text],input[type=datetime-local],input[type=time]{flex:1;min-height:48px;padding:0 14px;border:3px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink)}
+.band{margin-top:10px;background:var(--soft);border-radius:18px;padding:18px}
+.band h2{margin:0 0 4px;font-size:21px}
+.band p{margin:0 0 12px;font-size:15px;opacity:.8}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.open{display:flex}
+.panel{background:var(--bg);color:var(--ink);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:20px 16px 28px;max-height:88vh;overflow:auto}
+.panel h3{margin:0 0 12px;font-size:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{background:var(--tag);border-color:var(--tk)}
+.note{font-size:13px;opacity:.7;margin:12px 0 0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:no-preference){.tag.bump{animation:bump .35s}@keyframes bump{50%{transform:rotate(-1.5deg) scale(1.02)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Where I put it</h1>
+  <p class="sub">Put something down? Tap it and pick the spot. Next time you lose it, look here.</p>
+  <p id="status">Loading…</p>
+  <div class="tags" id="tags"></div>
+  <form class="add" id="addForm"><input type="text" id="newName" placeholder="Add a thing (keys, wallet…)" maxlength="40" aria-label="New thing"><button type="submit">Add</button></form>
+  <div class="band">
+    <h2>Every morning check</h2>
+    <p id="dailyInfo">A notification every morning that lists where all your stuff is.</p>
+    <div class="row"><input type="time" id="dailyTime" value="07:30" aria-label="Daily reminder time"><button class="go" id="dailyBtn">Turn on</button></div>
+  </div>
+  <div class="band" id="setup">
+    <h2>Notifications setup</h2>
+    <ol class="steps"><li>Open the <b>ntfy</b> app, tap <b>+</b>, and subscribe to this topic:</li></ol>
+    <p class="topic" id="topic"></p>
+    <div class="row"><button id="copyTopic">Copy topic</button><button class="go" id="testBtn">Send a test</button></div>
+    <p class="note">Anyone who knows the topic name could read these, so keep it to yourself. Reminders can be set up to 3 days ahead.</p>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="panel" id="panel"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SPOTS = ['Desk', 'Bed', 'Backpack', 'Couch', 'Kitchen', 'Car', 'Jacket pocket', 'Bathroom', 'Charging'];
+const STARTER = { id: 'airpods', name: 'AirPods', spot: '', at: 0, hist: [] };
+const KEY = 'wipi.items';
+let items = [];
+
+const loadLocal = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {} };
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); };
+const ago = ms => { const m = Math.round((Date.now() - ms) / 6e4); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago'); const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago'); };
+const when = ms => new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const shown = () => items.length ? items : [STARTER];
+
+function render() {
+  $('#tags').innerHTML = shown().map(it => `<article class="tag" data-id="${esc(it.id)}">
+    <div class="name"><span>${esc(it.name)}</span><span class="ago">${it.at ? esc(ago(it.at)) : ''}</span></div>
+    <div class="spot ${it.spot ? '' : 'none'}">${it.spot ? esc(it.spot) : 'Not saved yet'}</div>
+    <div class="row"><button class="go" data-act="put">${it.spot ? 'Moved it' : 'I put it…'}</button><button data-act="remind">Remind me</button>${(it.hist || []).length ? '<button class="ghost" data-act="hist">Past spots</button>' : ''}${items.length > 1 || it.id !== 'airpods' ? '<button class="ghost" data-act="del" aria-label="Remove ' + esc(it.name) + '">Remove</button>' : ''}</div>
+    <ul class="hist" hidden>${(it.hist || []).map(h => `<li><span>${esc(h.spot)}</span><span>${esc(when(h.at))}</span></li>`).join('')}</ul>
+  </article>`).join('');
+}
+
+async function store(it) {
+  const i = items.findIndex(x => x.id === it.id);
+  if (i < 0) items.push(it); else items[i] = it;
+  saveLocal(); render();
+}
+async function remove(id) {
+  items = items.filter(x => x.id !== id); saveLocal(); render();
+}
+function putAt(id, spot) {
+  spot = spot.trim().slice(0, 60); if (!spot) return;
+  const old = shown().find(x => x.id === id);
+  const it = { ...old, hist: (old.hist || []).slice() };
+  if (it.spot) it.hist.unshift({ spot: it.spot, at: it.at });
+  it.hist = it.hist.slice(0, 6); it.spot = spot; it.at = Date.now();
+  store(it); close(); toast(it.name + ': ' + spot);
+  requestAnimationFrame(() => document.querySelector(`.tag[data-id="${CSS.escape(id)}"]`)?.classList.add('bump'));
+}
+
+/* ---------- sheet ---------- */
+let lastFocus = null;
+function openSheet(html) { lastFocus = document.activeElement; $('#panel').innerHTML = html; $('#sheet').classList.add('open'); $('#panel').querySelector('button,input')?.focus(); }
+function close() { $('#sheet').classList.remove('open'); lastFocus?.focus?.(); }
+function putSheet(it) {
+  const mine = [...new Set(items.flatMap(x => [x.spot, ...(x.hist || []).map(h => h.spot)]).filter(s => s && !SPOTS.includes(s)))].slice(0, 6);
+  openSheet(`<h3 id="sheetTitle">Where did you put your ${esc(it.name)}?</h3>
+    <div class="chips">${mine.concat(SPOTS).map(s => `<button data-spot="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    <form class="add" id="spotForm" style="margin:0"><input type="text" id="spotIn" placeholder="Somewhere else…" maxlength="60" aria-label="Other spot"><button type="submit" class="go">Save</button></form>
+    <div class="row" style="margin-top:12px"><button class="ghost" data-close>Cancel</button></div>`);
+  $('#panel').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.spot) putAt(it.id, b.dataset.spot); if ('close' in b.dataset) close(); };
+  $('#spotForm').onsubmit = e => { e.preventDefault(); putAt(it.id, $('#spotIn').value); };
+}
+function remindSheet(it) {
+  const t = new Date(); const tonight = new Date(t); tonight.setHours(21, 0, 0, 0); if (tonight <= t) tonight.setDate(tonight.getDate() + 1);
+  const morning = new Date(t); morning.setDate(morning.getDate() + 1); morning.setHours(7, 30, 0, 0);
+  const opts = [['In 30 min', +t + 18e5], ['In 1 hour', +t + 36e5], ['Tonight 9pm', +tonight], ['Tomorrow 7:30am', +morning]];
+  openSheet(`<h3 id="sheetTitle">When should we remind you about your ${esc(it.name)}?</h3>
+    <div class="chips">${opts.map(([l, v]) => `<button data-at="${v}">${l}</button>`).join('')}</div>
+    <form class="add" id="whenForm" style="margin:0"><input type="datetime-local" id="whenIn" aria-label="Custom time"><button type="submit" class="go">Set</button></form>
+    <p class="note">You get a notification from the ntfy app at that time.</p>
+    <div class="row" style="margin-top:8px"><button class="ghost" data-close>Cancel</button></div>`);
+  $('#panel').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.at) remind(it, +b.dataset.at); if ('close' in b.dataset) close(); };
+  $('#whenForm').onsubmit = e => { e.preventDefault(); const v = $('#whenIn').value; if (v) remind(it, +new Date(v)); };
+}
+
+/* ---------- reminders through ntfy ---------- */
+const TOPIC_KEY = 'wipi.topic', DAILY_KEY = 'wipi.daily';
+const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let topic = get(TOPIC_KEY, '');
+if (!topic) { const r = new Uint8Array(9); crypto.getRandomValues(r); topic = 'wipi-' + [...r].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); put(TOPIC_KEY, topic); }
+$('#topic').textContent = topic;
+const APP = location.href.split('#')[0];
+async function push(title, message, at) {
+  const body = { topic, title, message, tags: ['round_pushpin'], click: APP };
+  if (at) body.delay = String(Math.round(at / 1000));
+  const r = await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('ntfy ' + r.status);
+}
+async function remind(it, at) {
+  if (!(at > Date.now() + 15e3)) { toast('Pick a time in the future'); return; }
+  if (at > Date.now() + 3 * 864e5 - 6e4) { toast('ntfy can only remind up to 3 days ahead'); return; }
+  const where = it.spot ? 'Last put: ' + it.spot + ' (' + when(it.at) + ')' : 'You have not saved a spot yet.';
+  try { await push('Grab your ' + it.name + (it.spot ? ' (' + it.spot + ')' : ''), where, at); close(); toast('Reminder set for ' + when(at)); }
+  catch { toast('Could not reach ntfy. Check your internet'); }
+}
+const stuffList = () => shown().map(it => it.name + ': ' + (it.spot || '?')).join('\n');
+// daily check: ntfy has no repeats, so the app keeps the next 3 mornings booked every time it opens
+async function topUpDaily() {
+  const d = get(DAILY_KEY, null);
+  $('#dailyBtn').textContent = d ? 'Turn off' : 'Turn on';
+  $('#dailyInfo').textContent = d ? 'On, every day at ' + d.time + '. Open the app now and then to keep it going.' : 'A notification every morning that lists where all your stuff is.';
+  if (d) $('#dailyTime').value = d.time;
+  if (!d) return;
+  const [h, m] = d.time.split(':').map(Number), booked = new Set(d.booked || []);
+  for (let i = 0; i < 4; i++) {
+    const t = new Date(); t.setDate(t.getDate() + i); t.setHours(h, m, 0, 0);
+    if (+t < Date.now() + 6e4 || +t > Date.now() + 3 * 864e5 - 6e4 || booked.has(+t)) continue;
+    try { await push('Check your stuff', 'Got everything?\n' + stuffList() + '\n(Spots as of ' + when(Date.now()) + ')', +t); booked.add(+t); } catch { break; }
+  }
+  d.booked = [...booked].filter(x => x > Date.now()); put(DAILY_KEY, d);
+}
+$('#dailyBtn').onclick = () => {
+  const d = get(DAILY_KEY, null);
+  if (d) { put(DAILY_KEY, null); toast('Daily check off. Any already booked may still come'); topUpDaily(); return; }
+  put(DAILY_KEY, { time: $('#dailyTime').value || '07:30', booked: [] }); topUpDaily().then(() => toast('Daily check on'));
+};
+$('#copyTopic').onclick = async () => { try { await navigator.clipboard.writeText(topic); toast('Copied'); } catch { toast('Hold on the topic to copy it'); } };
+$('#testBtn').onclick = async () => { try { await push('Where I put it', 'Notifications work ✌️'); toast('Sent. Check ntfy'); } catch { toast('Could not reach ntfy'); } };
+
+/* ---------- events ---------- */
+$('#tags').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const tag = b.closest('.tag'), it = shown().find(x => x.id === tag.dataset.id);
+  if (b.dataset.act === 'put') putSheet(it);
+  if (b.dataset.act === 'remind') remindSheet(it);
+  if (b.dataset.act === 'hist') { const h = tag.querySelector('.hist'); h.hidden = !h.hidden; }
+  if (b.dataset.act === 'del') remove(it.id);
+};
+$('#addForm').onsubmit = e => {
+  e.preventDefault(); const name = $('#newName').value.trim().slice(0, 40); if (!name) return;
+  if (!items.length) store({ ...STARTER });
+  if (items.some(x => x.name.toLowerCase() === name.toLowerCase())) { toast('Already on your list'); return; }
+  $('#newName').value = '';
+  store({ id: name.toLowerCase().replace(/[^\w]+/g, '-').slice(0, 30) + '-' + Date.now().toString(36), name, spot: '', at: 0, hist: [] });
+};
+$('#sheet').onclick = e => { if (e.target.id === 'sheet') close(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('open')) close(); });
+setInterval(render, 6e4);
+
+/* ---------- start ---------- */
+items = loadLocal(); render(); topUpDaily();
+$('#status').textContent = 'Saved on this phone';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+}
+</script>
+</body>
+</html>
